@@ -23,7 +23,7 @@ uv run pytest        # starts its own embedded PostgreSQL
 For the full stack you also need Docker and Make:
 
 ```
-make up              # PostgreSQL with TimescaleDB, MinIO, Mosquitto, migrations, API
+make up              # PostgreSQL with TimescaleDB, object storage, Mosquitto, migrations, API
 make simulate        # fill an organization with a simulated month
 ```
 

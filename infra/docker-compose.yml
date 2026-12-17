@@ -19,14 +19,20 @@ services:
       timeout: 3s
       retries: 30
 
-  minio:
-    image: minio/minio:RELEASE.2024-12-18T13-15-44Z
-    command: server /data --console-address :9001
+  # S3-compatible object storage (ADR 0007). Nothing uses it before Phase 1.
+  object-storage:
+    image: chrislusf/seaweedfs:4.58
+    command: ["mini", "-dir=/data"]
     environment:
-      MINIO_ROOT_USER: cloneledger
-      MINIO_ROOT_PASSWORD: cloneledger
-    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
-    volumes: ["minio-data:/data"]
+      AWS_ACCESS_KEY_ID: cloneledger
+      AWS_SECRET_ACCESS_KEY: cloneledger
+    ports: ["127.0.0.1:8333:8333"]
+    volumes: ["object-storage-data:/data"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   mosquitto:
     image: eclipse-mosquitto:2.0.20
@@ -58,4 +64,4 @@ services:
 
 volumes:
   postgres-data:
-  minio-data:
+  object-storage-data:

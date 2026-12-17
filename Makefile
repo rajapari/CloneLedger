@@ -8,7 +8,7 @@ install:
 	uv sync
 
 up:
-	$(COMPOSE) up --build --detach --wait postgres minio mosquitto api
+	$(COMPOSE) up --build --detach --wait postgres object-storage mosquitto api
 
 down:
 	$(COMPOSE) down
