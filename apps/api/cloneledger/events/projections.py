@@ -36,6 +36,7 @@ from cloneledger.db.models import (
     SessionInputRow,
     SessionMultiplicationRow,
     SterilizationCycleRow,
+    SterilizationLoadRow,
     TransferSessionRow,
 )
 from cloneledger.domain.enums import (
@@ -45,7 +46,7 @@ from cloneledger.domain.enums import (
     ReconciliationKind,
     ReconciliationStatus,
 )
-from cloneledger.domain.lots import LotCounts, derive_status
+from cloneledger.domain.lots import LotCounts, derive_status, needs_generation_override
 from cloneledger.domain.sessions import (
     SessionInput,
     SessionOutput,
@@ -401,9 +402,10 @@ def _totals(row: Any) -> LotCounts:
 
 @handles(ev.SterilizationCycleRecorded)
 def _cycle_recorded(project: Projector, data: ev.SterilizationCycleRecorded) -> None:
-    project.insert_record(
+    inserted = project.insert_record(
         SterilizationCycleRow,
         id=data.cycle_id,
+        event_id=project.event.event_id,
         autoclave_location_id=data.autoclave_location_id,
         started_at=data.started_at,
         temperature_c=data.temperature_c,
@@ -411,6 +413,9 @@ def _cycle_recorded(project: Projector, data: ev.SterilizationCycleRecorded) -> 
         indicator_result=data.indicator_result.value,
         document_ids=list(data.document_ids),
     )
+    if inserted:
+        for batch_id in data.media_batch_ids:
+            project.insert(SterilizationLoadRow, cycle_id=data.cycle_id, media_batch_id=batch_id)
 
 
 @handles(ev.MediaBatchPrepared)
@@ -418,6 +423,7 @@ def _media_batch_prepared(project: Projector, data: ev.MediaBatchPrepared) -> No
     project.insert_record(
         MediaBatchRow,
         id=data.media_batch_id,
+        event_id=project.event.event_id,
         code=data.code,
         recipe_version_id=data.recipe_version_id,
         prepared_by_worker_id=data.prepared_by_worker_id,
@@ -426,7 +432,6 @@ def _media_batch_prepared(project: Projector, data: ev.MediaBatchPrepared) -> No
         measured_ph=data.measured_ph,
         measured_ec=data.measured_ec,
         vessel_count=data.vessel_count,
-        sterilization_cycle_id=data.sterilization_cycle_id,
     )
 
 
@@ -448,9 +453,28 @@ def _session_started(project: Projector, data: ev.TransferSessionStarted) -> Non
         worker_id=data.worker_id,
         hood_id=data.hood_id,
         started_at=project.event.occurred_at,
+        started_event_id=project.event.event_id,
+        scanned_lot_ids=list(data.input_lot_ids),
+        scanned_media_batch_ids=list(data.media_batch_ids),
     )
-    # A start that arrives after its close adds nothing, because the close repeats it.
-    if not inserted and _closing_event(project, data.session_id) is None:
+    if inserted:
+        return
+    # The close may have arrived first. It already holds worker, hood and times.
+    completed = project.session.execute(
+        update(TransferSessionRow)
+        .where(
+            TransferSessionRow.org_id == project.org_id,
+            TransferSessionRow.id == data.session_id,
+            TransferSessionRow.started_event_id.is_(None),
+        )
+        .values(
+            started_event_id=project.event.event_id,
+            scanned_lot_ids=list(data.input_lot_ids),
+            scanned_media_batch_ids=list(data.media_batch_ids),
+        )
+        .returning(TransferSessionRow.id)
+    ).first()
+    if completed is None:
         project.open_task(
             ReconciliationKind.DUPLICATE_RECORD,
             f"transfer session {data.session_id} was already started",
@@ -484,7 +508,7 @@ def _session_closed(project: Projector, data: ev.TransferSessionClosed) -> None:
 
     inputs = [SessionInput(**line.model_dump()) for line in data.inputs]
     outputs = [
-        SessionOutput(**line.model_dump(exclude={"generation_override_reason"}))
+        SessionOutput(**line.model_dump(exclude={"max_generation", "generation_override_reason"}))
         for line in data.outputs
     ]
     for issue in check_session(inputs, outputs):
@@ -504,6 +528,15 @@ def _session_closed(project: Projector, data: ev.TransferSessionClosed) -> None:
         if project.create_lot(output, origin=LotOrigin.TRANSFER, session_id=data.session_id):
             for parent_lot_id in output.parent_lot_ids:
                 project.add_edge(parent_lot_id, output.lot_id, data.session_id)
+        if (
+            needs_generation_override(output.generation, output.max_generation)
+            and output.generation_override_reason is None
+        ):
+            project.open_task(
+                ReconciliationKind.GENERATION_CAP_EXCEEDED,
+                f"generation {output.generation} is above the cap of {output.max_generation}",
+                lot_id=output.lot_id,
+            )
     for genotype_id, rate in multiplication_rates(inputs, outputs).items():
         project.insert(
             SessionMultiplicationRow,

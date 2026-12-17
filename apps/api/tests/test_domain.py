@@ -8,7 +8,9 @@ from uuid import UUID
 import pytest
 from cloneledger.domain.enums import (
     IndicatorResult,
+    LocationType,
     LotStatus,
+    MediaBatchWarning,
     ObservationResult,
     ReconciliationKind,
     Stage,
@@ -30,9 +32,9 @@ from cloneledger.domain.sessions import (
     SessionOutput,
     check_session,
     close_session,
-    lots_over_generation_cap,
     multiplication_rates,
 )
+from cloneledger.domain.setup import can_contain, check_stages, preserves_generation_by_default
 from factories import T0
 from hypothesis import given
 from hypothesis import strategies as st
@@ -147,7 +149,6 @@ def test_pooled_parents_are_matched_by_genotype() -> None:
     assert (second.parent_lot_ids, second.generation) == ((uid(3),), 2)
     assert rooted.generation == 1
     assert check_session(inputs, [first, second, rooted]) == []
-    assert lots_over_generation_cap([first, second], 5) == [uid(11)]
 
 
 @pytest.mark.parametrize(
@@ -239,14 +240,44 @@ def test_quarantine_is_closed_under_descent(
 
 def test_media_batch_warnings() -> None:
     def cycle(result: IndicatorResult, hours: int) -> SterilizationCycle:
-        return SterilizationCycle(uid(1), T0 + timedelta(hours=hours), Decimal(121), 20, result)
+        return SterilizationCycle(uid(1), T0 + timedelta(hours=hours), result)
 
-    batch = MediaBatch(uid(2), uid(3), T0, measured_ph=Decimal("5.7"))
-    good = cycle(IndicatorResult.PASS, 1)
-    assert media_batch_warnings(batch, good, target_ph=Decimal("5.8")) == []
-    assert len(media_batch_warnings(batch, None)) == 1
-    assert len(media_batch_warnings(batch, cycle(IndicatorResult.FAIL, -1))) == 2
-    assert len(media_batch_warnings(batch, good, target_ph=Decimal("5.2"))) == 1
+    w = MediaBatchWarning
+    batch = MediaBatch(uid(2), T0, measured_ph=Decimal("5.7"))
+    good, bad = cycle(IndicatorResult.PASS, 1), cycle(IndicatorResult.FAIL, 2)
+    ph = Decimal("5.8")
+    assert media_batch_warnings(batch, [good], target_ph=ph) == []
+    assert media_batch_warnings(batch, [], target_ph=ph) == [w.NOT_STERILIZED]
+    assert media_batch_warnings(batch, [bad, good], target_ph=ph) == [w.INDICATOR_FAILED]
+    assert media_batch_warnings(batch, [good], target_ph=Decimal("5.2")) == [w.PH_OFF_TARGET]
+    early = cycle(IndicatorResult.PASS, -1)
+    assert media_batch_warnings(batch, [early], target_ph=None) == [
+        w.STERILIZED_BEFORE_PREPARED,
+        w.UNKNOWN_RECIPE_VERSION,
+    ]
+
+
+# Setup
+
+
+def test_location_tree_rules() -> None:
+    t = LocationType
+    assert can_contain(None, t.ROOM)
+    assert can_contain(t.RACK, t.SHELF)
+    assert can_contain(t.ROOM, t.HOOD)
+    assert not can_contain(None, t.POSITION)
+    assert not can_contain(t.SHELF, t.RACK)
+    for kind in t:
+        assert not can_contain(kind, kind)
+
+
+def test_protocol_stage_rules() -> None:
+    check_stages([Stage.INITIATION, Stage.MULTIPLICATION, Stage.ROOTING])
+    with pytest.raises(ValueError, match="at least one"):
+        check_stages([])
+    with pytest.raises(ValueError, match="once"):
+        check_stages([Stage.ROOTING, Stage.ROOTING])
+    assert [s for s in Stage if not preserves_generation_by_default(s)] == [Stage.MULTIPLICATION]
 
 
 def test_detection_delay_uses_the_first_contamination() -> None:

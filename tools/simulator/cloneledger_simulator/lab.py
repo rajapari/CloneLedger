@@ -256,7 +256,6 @@ class _Simulation:
         batch = _MediaBatch(self._id(), self.rng.random() < self.config.media_failure_chance)
         if batch.failed:
             self.failed_batches.add(batch.batch_id)
-        cycle_id = self._id()
         worker = self.rng.choice(self.workers)
         self._record(
             MediaBatchPrepared(
@@ -267,14 +266,13 @@ class _Simulation:
                 volume_l=Decimal(20),
                 measured_ph=Decimal(round(self.rng.gauss(5.75, 0.05), 2)).quantize(Decimal("0.01")),
                 vessel_count=500,
-                sterilization_cycle_id=cycle_id,
             ),
             device=0,
             worker=worker,
         )
         self._record(
             SterilizationCycleRecorded(
-                cycle_id=cycle_id,
+                cycle_id=self._id(),
                 autoclave_location_id=self.autoclave,
                 started_at=self.now,
                 temperature_c=Decimal(121),
@@ -283,6 +281,7 @@ class _Simulation:
                 indicator_result=IndicatorResult.FAIL
                 if batch.failed and self.rng.random() < 0.2
                 else IndicatorResult.PASS,
+                media_batch_ids=(batch.batch_id,),
             ),
             device=0,
             worker=worker,
@@ -427,6 +426,7 @@ class _Simulation:
                         stage=item.stage,
                         generation=item.generation,
                         generation_preserving=item.generation_preserving,
+                        max_generation=config.generation_cap,
                         media_batch_id=item.media_batch_id,
                         units=item.units,
                         vessel_count=item.vessel_count,

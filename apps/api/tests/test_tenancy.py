@@ -4,7 +4,21 @@ from uuid import UUID
 
 import pytest
 from cloneledger.auth.service import create_organization, create_user, create_worker
-from cloneledger.db.models import Base, Organization, Worker
+from cloneledger.db.models import (
+    Base,
+    Crop,
+    Genotype,
+    Location,
+    MotherStock,
+    Organization,
+    Protocol,
+    ProtocolStage,
+    Recipe,
+    RecipeVersion,
+    Site,
+    Worker,
+    Zone,
+)
 from cloneledger.db.session import role_bypasses_rls, set_local, tenant_session
 from cloneledger.domain.enums import Role
 from cloneledger.events import schemas as ev
@@ -16,6 +30,45 @@ from sqlalchemy.orm import Session
 from test_events import record_all
 
 TABLES = list(Base.metadata.tables.values())
+
+
+def add_setup(session: Session, org_id: UUID) -> None:
+    """One row in every reference table."""
+
+    def add(model: type[Base], **values: object) -> UUID:
+        row_id = uuid7()
+        session.add(model(org_id=org_id, id=row_id, **values))
+        session.flush()
+        return row_id
+
+    site = add(Site, name="Main", timezone="Asia/Kolkata")
+    zone = add(Zone, name="Growth", site_id=site, type="growth_room")
+    add(Location, name="Room 1", zone_id=zone, type="room", code="00000001")
+    crop = add(Crop, name="Banana")
+    genotype = add(Genotype, name="Grand Naine", crop_id=crop)
+    add(MotherStock, name="GN-01", genotype_id=genotype, code="00000002")
+    recipe = add(Recipe, name="MS multiplication")
+    add(
+        RecipeVersion,
+        recipe_id=recipe,
+        version=1,
+        components=[],
+        sucrose_g_per_l=30,
+        target_ph=5,
+        created_by=uuid7(),
+    )
+    protocol = add(Protocol, name="Standard", genotype_id=genotype)
+    session.add(
+        ProtocolStage(
+            org_id=org_id,
+            protocol_id=protocol,
+            position=1,
+            stage="multiplication",
+            expected_days=28,
+            generation_preserving=False,
+        )
+    )
+    session.flush()
 
 
 @pytest.fixture(scope="module")
@@ -32,6 +85,7 @@ def filled_org(engine: Engine) -> UUID:
             role=Role.OWNER,
             worker_id=worker_id,
         )
+        add_setup(session, org_id)
         record_all(session)
         record(session, ev.LotMoved(lot_id=uuid7(), to_location_id=uuid7()))
     return org_id
@@ -114,6 +168,30 @@ def test_login_lookup_opens_one_account_only(engine: Engine, filled_org: UUID) -
         assert session.execute(select(Worker.id)).all() == []
         changed = session.execute(text("UPDATE user_account SET role = 'owner' RETURNING 1"))
         assert changed.all() == [], "the login lookup must be read-only"
+
+
+def test_references_cannot_cross_tenants(engine: Engine, filled_org: UUID, org_id: UUID) -> None:
+    with tenant_session(engine, filled_org) as session:
+        foreign_crop = session.execute(select(Crop.id)).scalar_one()
+    with (
+        pytest.raises(DBAPIError, match="foreign key"),
+        tenant_session(engine, org_id) as session,
+    ):
+        session.add(Genotype(org_id=org_id, id=uuid7(), name="x", crop_id=foreign_crop))
+
+
+@pytest.mark.parametrize(
+    "statement",
+    ["UPDATE recipe_version SET target_ph = 1", "UPDATE protocol_stage SET expected_days = 1"],
+)
+def test_recipe_versions_and_stages_never_change(
+    engine: Engine, filled_org: UUID, statement: str
+) -> None:
+    with (
+        pytest.raises(DBAPIError, match="permission denied"),
+        tenant_session(engine, filled_org) as session,
+    ):
+        session.execute(text(statement))
 
 
 def test_service_role_is_subject_to_rls(engine: Engine, admin_engine: Engine) -> None:

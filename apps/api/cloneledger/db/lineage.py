@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
-from cloneledger.db.models import LotEdgeRow, LotRow, MediaBatchRow, TransferSessionRow
+from cloneledger.db.models import LotEdgeRow, LotRow, SterilizationLoadRow, TransferSessionRow
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,16 +48,19 @@ def quarantine_set(session: Session, org_id: UUID, selector: LotSelector) -> set
             (TransferSessionRow.org_id == LotRow.org_id)
             & (TransferSessionRow.id == LotRow.created_session_id),
         )
-        .outerjoin(
-            MediaBatchRow,
-            (MediaBatchRow.org_id == LotRow.org_id) & (MediaBatchRow.id == LotRow.media_batch_id),
-        )
         .where(LotRow.org_id == org_id)
     )
     if selector.media_batch_id is not None:
         query = query.where(LotRow.media_batch_id == selector.media_batch_id)
     if selector.sterilization_cycle_id is not None:
-        query = query.where(MediaBatchRow.sterilization_cycle_id == selector.sterilization_cycle_id)
+        query = query.where(
+            LotRow.media_batch_id.in_(
+                select(SterilizationLoadRow.media_batch_id).where(
+                    SterilizationLoadRow.org_id == org_id,
+                    SterilizationLoadRow.cycle_id == selector.sterilization_cycle_id,
+                )
+            )
+        )
     if selector.session_id is not None:
         query = query.where(LotRow.created_session_id == selector.session_id)
     if selector.worker_id is not None:

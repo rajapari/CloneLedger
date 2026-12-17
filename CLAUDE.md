@@ -40,4 +40,6 @@ CloneLedger is a lineage tracking and analytics platform for plant tissue cultur
 Record any design decision the architecture does not cover as an ADR in `docs/adr/NNNN-title.md` (context, decision, consequences). Keep ADRs short.
 
 ## Current phase
-Phase 0, Foundations. See section 14 of `docs/ARCHITECTURE.md` for the task order.
+Phase 1, Core loop. Build in the order of section 6.1 of `docs/ARCHITECTURE.md`.
+Done: setup, media kitchen, mother stock and transfer room API.
+Next: growth room (shelf placement, inspection rounds, quarantine).

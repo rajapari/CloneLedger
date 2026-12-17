@@ -1,1 +1,1 @@
-"""QR code, ZPL and PDF label rendering (Phase 1)."""
+"""QR code labels as ZPL and PDF."""

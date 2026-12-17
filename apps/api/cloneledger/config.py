@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     """Connection for migrations and for jobs that have to list every organization."""
     jwt_secret: SecretStr = SecretStr(DEV_JWT_SECRET)
     access_token_minutes: int = 12 * 60
+    trace_base_url: str = "https://trace.example.invalid"
+    """Start of the address in every QR code. Set it before printing labels for real use."""
 
     @model_validator(mode="after")
     def _require_real_secret(self) -> Self:

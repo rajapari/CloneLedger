@@ -37,6 +37,12 @@ class Principal:
     role: Role
 
 
+def hash_password(password: str) -> str:
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"the password needs at least {MIN_PASSWORD_LENGTH} characters")
+    return _hasher.hash(password)
+
+
 def create_organization(engine: Engine, name: str) -> UUID:
     org_id = uuid7()
     with tenant_session(engine, org_id) as session:
@@ -60,13 +66,11 @@ def create_user(
     role: Role,
     worker_id: UUID | None = None,
 ) -> UUID:
-    if len(password) < MIN_PASSWORD_LENGTH:
-        raise ValueError(f"the password needs at least {MIN_PASSWORD_LENGTH} characters")
     user = UserAccount(
         org_id=org_id,
         id=uuid7(),
         email=_normalize_email(email),
-        password_hash=_hasher.hash(password),
+        password_hash=hash_password(password),
         role=role.value,
         worker_id=worker_id,
     )

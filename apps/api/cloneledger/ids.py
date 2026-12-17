@@ -46,6 +46,14 @@ def new_label_code() -> str:
     return encode_label_code(secrets.randbits(5 * LABEL_CODE_LENGTH))
 
 
+def label_code_for(item_id: UUID) -> str:
+    """The code of an item whose label is printed after it is recorded.
+
+    It comes from the random bits of the ID, so a resent request gets the same code.
+    """
+    return encode_label_code(item_id.int & (32**LABEL_CODE_LENGTH - 1))
+
+
 def normalize_label_code(text: str) -> str:
     """Turn a scanned or hand-typed code into its canonical form, or raise ValueError."""
     code = text.strip().upper().translate(_DECODE_ALIASES)

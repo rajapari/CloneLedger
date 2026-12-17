@@ -9,6 +9,8 @@ class Permission(StrEnum):
     MANAGE_ORGANIZATION = "manage_organization"
     MANAGE_USERS = "manage_users"
     MANAGE_SETUP = "manage_setup"
+    MANAGE_GERMPLASM = "manage_germplasm"
+    MANAGE_RECIPES = "manage_recipes"
     RECORD_PRODUCTION = "record_production"
     CORRECT_EVENTS = "correct_events"
     RESOLVE_RECONCILIATION = "resolve_reconciliation"
@@ -26,6 +28,8 @@ _P = Permission
 
 _SUPERVISOR = frozenset(
     {
+        _P.MANAGE_GERMPLASM,
+        _P.MANAGE_RECIPES,
         _P.RECORD_PRODUCTION,
         _P.CORRECT_EVENTS,
         _P.RESOLVE_RECONCILIATION,
