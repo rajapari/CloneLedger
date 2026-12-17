@@ -36,6 +36,7 @@ from cloneledger.db.models import (
     SessionInputRow,
     SessionMultiplicationRow,
     SterilizationCycleRow,
+    SterilizationLoadRow,
     TransferSessionRow,
 )
 from cloneledger.domain.enums import (
@@ -401,9 +402,10 @@ def _totals(row: Any) -> LotCounts:
 
 @handles(ev.SterilizationCycleRecorded)
 def _cycle_recorded(project: Projector, data: ev.SterilizationCycleRecorded) -> None:
-    project.insert_record(
+    inserted = project.insert_record(
         SterilizationCycleRow,
         id=data.cycle_id,
+        event_id=project.event.event_id,
         autoclave_location_id=data.autoclave_location_id,
         started_at=data.started_at,
         temperature_c=data.temperature_c,
@@ -411,6 +413,9 @@ def _cycle_recorded(project: Projector, data: ev.SterilizationCycleRecorded) -> 
         indicator_result=data.indicator_result.value,
         document_ids=list(data.document_ids),
     )
+    if inserted:
+        for batch_id in data.media_batch_ids:
+            project.insert(SterilizationLoadRow, cycle_id=data.cycle_id, media_batch_id=batch_id)
 
 
 @handles(ev.MediaBatchPrepared)
@@ -418,6 +423,7 @@ def _media_batch_prepared(project: Projector, data: ev.MediaBatchPrepared) -> No
     project.insert_record(
         MediaBatchRow,
         id=data.media_batch_id,
+        event_id=project.event.event_id,
         code=data.code,
         recipe_version_id=data.recipe_version_id,
         prepared_by_worker_id=data.prepared_by_worker_id,
@@ -426,7 +432,6 @@ def _media_batch_prepared(project: Projector, data: ev.MediaBatchPrepared) -> No
         measured_ph=data.measured_ph,
         measured_ec=data.measured_ec,
         vessel_count=data.vessel_count,
-        sterilization_cycle_id=data.sterilization_cycle_id,
     )
 
 

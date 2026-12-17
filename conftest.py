@@ -6,15 +6,20 @@ database is created in it and dropped afterwards.
 """
 
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from api_helpers import Api, add_user, headers
 from cloneledger.auth.service import create_organization
+from cloneledger.config import Settings
 from cloneledger.db.session import make_engine, tenant_session
+from cloneledger.domain.enums import Role
+from cloneledger.main import create_app
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
@@ -87,3 +92,35 @@ def org_id(engine: Engine) -> UUID:
 def session(engine: Engine, org_id: UUID) -> Iterator[Session]:
     with tenant_session(engine, org_id) as session:
         yield session
+
+
+# HTTP
+
+
+@pytest.fixture(scope="session")
+def settings(app_url: str) -> Settings:
+    return Settings(
+        _env_file=None,
+        environment="test",
+        database_url=app_url,
+        trace_base_url="https://trace.example.com/",
+    )
+
+
+@pytest.fixture(scope="session")
+def client(settings: Settings) -> Iterator[TestClient]:
+    with TestClient(create_app(settings)) as client:
+        yield client
+
+
+@pytest.fixture
+def api_as(
+    client: TestClient, settings: Settings, engine: Engine, org_id: UUID
+) -> Callable[[Role], Api]:
+    """Sign in to a fresh organization with the given role."""
+
+    def sign_in(role: Role) -> Api:
+        user = add_user(engine, org_id, role)
+        return Api(client, headers(user, settings), user)
+
+    return sign_in

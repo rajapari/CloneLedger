@@ -8,9 +8,10 @@ dependencies = [
   "argon2-cffi>=23.1",
   "fastapi>=0.115",
   "psycopg[binary]>=3.2",
-  "pydantic>=2.10",
+  "pydantic[email]>=2.10",
   "pydantic-settings>=2.7",
   "pyjwt>=2.10",
+  "reportlab>=4.2",
   "sqlalchemy>=2.0.36",
   "uvicorn[standard]>=0.34",
 ]

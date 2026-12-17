@@ -107,6 +107,124 @@ class UserAccount(KeyedTenantMixin, Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+def _tenant_key(column: str, target: str) -> ForeignKeyConstraint:
+    """A reference that can only point at a row of the same organization."""
+    return ForeignKeyConstraint(["org_id", column], [f"{target}.org_id", f"{target}.id"])
+
+
+class SetupMixin(KeyedTenantMixin):
+    """Reference data. Rows are switched off, never deleted, because events refer to them."""
+
+    name: Mapped[str]
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Site(SetupMixin, Base):
+    __tablename__ = "site"
+    __table_args__ = (UniqueConstraint("org_id", "name"),)
+
+    timezone: Mapped[str]
+
+
+class Zone(SetupMixin, Base):
+    __tablename__ = "zone"
+    __table_args__ = (
+        _tenant_key("site_id", "site"),
+        UniqueConstraint("org_id", "site_id", "name"),
+    )
+
+    site_id: Mapped[UUID]
+    type: Mapped[str]
+
+
+class Location(SetupMixin, Base):
+    __tablename__ = "location"
+    __table_args__ = (
+        _tenant_key("zone_id", "zone"),
+        _tenant_key("parent_id", "location"),
+        UniqueConstraint("org_id", "code"),
+        UniqueConstraint(
+            "org_id", "zone_id", "parent_id", "name", postgresql_nulls_not_distinct=True
+        ),
+    )
+
+    zone_id: Mapped[UUID]
+    parent_id: Mapped[UUID | None]
+    type: Mapped[str]
+    code: Mapped[str] = mapped_column(String(8))
+
+
+class Crop(SetupMixin, Base):
+    __tablename__ = "crop"
+    __table_args__ = (UniqueConstraint("org_id", "name"),)
+
+    scientific_name: Mapped[str | None]
+
+
+class Genotype(SetupMixin, Base):
+    __tablename__ = "genotype"
+    __table_args__ = (
+        _tenant_key("crop_id", "crop"),
+        UniqueConstraint("org_id", "crop_id", "name"),
+    )
+
+    crop_id: Mapped[UUID]
+
+
+class Recipe(SetupMixin, Base):
+    __tablename__ = "recipe"
+    __table_args__ = (UniqueConstraint("org_id", "name"),)
+
+
+class RecipeVersion(KeyedTenantMixin, Base):
+    """Never changes after it is created; the service role cannot update it."""
+
+    __tablename__ = "recipe_version"
+    __table_args__ = (
+        _tenant_key("recipe_id", "recipe"),
+        UniqueConstraint("org_id", "recipe_id", "version"),
+    )
+
+    recipe_id: Mapped[UUID]
+    version: Mapped[int]
+    components: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    sucrose_g_per_l: Mapped[Decimal]
+    gelling_agent: Mapped[str | None]
+    gelling_agent_g_per_l: Mapped[Decimal | None]
+    target_ph: Mapped[Decimal]
+    note: Mapped[str | None]
+    created_by: Mapped[UUID]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Protocol(SetupMixin, Base):
+    __tablename__ = "protocol"
+    __table_args__ = (
+        _tenant_key("genotype_id", "genotype"),
+        UniqueConstraint("org_id", "genotype_id", "name"),
+    )
+
+    genotype_id: Mapped[UUID]
+    max_generation: Mapped[int | None]
+
+
+class ProtocolStage(TenantMixin, Base):
+    __tablename__ = "protocol_stage"
+    __table_args__ = (
+        _tenant_key("protocol_id", "protocol"),
+        _tenant_key("recipe_version_id", "recipe_version"),
+        UniqueConstraint("org_id", "protocol_id", "stage"),
+    )
+
+    protocol_id: Mapped[UUID] = mapped_column(primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True)
+    stage: Mapped[str]
+    recipe_version_id: Mapped[UUID | None]
+    expected_days: Mapped[int]
+    generation_preserving: Mapped[bool] = mapped_column(Boolean)
+
+
 # Event log
 
 
@@ -152,6 +270,7 @@ class ProductionEvent(KeyedTenantMixin, Base):
 class SterilizationCycleRow(KeyedTenantMixin, Base):
     __tablename__ = "sterilization_cycle"
 
+    event_id: Mapped[UUID]
     autoclave_location_id: Mapped[UUID]
     started_at: Mapped[datetime]
     temperature_c: Mapped[Decimal]
@@ -162,11 +281,9 @@ class SterilizationCycleRow(KeyedTenantMixin, Base):
 
 class MediaBatchRow(KeyedTenantMixin, Base):
     __tablename__ = "media_batch"
-    __table_args__ = (
-        Index(None, "org_id", "code"),
-        Index(None, "org_id", "sterilization_cycle_id"),
-    )
+    __table_args__ = (Index(None, "org_id", "code"), Index(None, "org_id", "prepared_at"))
 
+    event_id: Mapped[UUID]
     code: Mapped[str] = mapped_column(String(8))
     recipe_version_id: Mapped[UUID]
     prepared_by_worker_id: Mapped[UUID]
@@ -175,7 +292,16 @@ class MediaBatchRow(KeyedTenantMixin, Base):
     measured_ph: Mapped[Decimal | None]
     measured_ec: Mapped[Decimal | None]
     vessel_count: Mapped[int]
-    sterilization_cycle_id: Mapped[UUID | None]
+
+
+class SterilizationLoadRow(TenantMixin, Base):
+    """Which batches went into which autoclave run. A batch can be run more than once."""
+
+    __tablename__ = "sterilization_load"
+    __table_args__ = (Index(None, "org_id", "media_batch_id"),)
+
+    cycle_id: Mapped[UUID] = mapped_column(primary_key=True)
+    media_batch_id: Mapped[UUID] = mapped_column(primary_key=True)
 
 
 class LotRow(KeyedTenantMixin, Base):
@@ -352,6 +478,7 @@ class ReconciliationTaskRow(KeyedTenantMixin, Base):
 PROJECTION_TABLES = (
     SterilizationCycleRow,
     MediaBatchRow,
+    SterilizationLoadRow,
     LotRow,
     LotCountsRow,
     LotEdgeRow,
