@@ -1,0 +1,52 @@
+[project]
+name = "cloneledger-workspace"
+version = "0.1.0"
+description = "Workspace root for the CloneLedger Python packages"
+requires-python = ">=3.12"
+dependencies = ["cloneledger", "cloneledger-simulator"]
+
+[dependency-groups]
+dev = [
+  "httpx>=0.28",
+  "hypothesis>=6.120",
+  "mypy>=1.14",
+  "pgserver>=0.1.4",
+  "pytest>=8.3",
+  "ruff>=0.9",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["apps/api", "tools/simulator"]
+
+[tool.uv.sources]
+cloneledger = { workspace = true }
+cloneledger-simulator = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DTZ", "S", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106", "S311", "S608"]
+"tools/simulator/**" = ["S311"]
+"**/migrations/versions/*.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["pgserver.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+pythonpath = ["apps/api/tests"]
+testpaths = ["apps/api/tests", "tools/simulator/tests"]
+addopts = "--import-mode=importlib -ra"

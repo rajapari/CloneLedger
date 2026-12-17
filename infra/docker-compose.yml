@@ -1,0 +1,61 @@
+# Local development stack. Every credential here is for local use only, and every port is
+# bound to this machine. Adding apps: worker in Phase 1, web in Phase 1.
+name: cloneledger
+
+services:
+  postgres:
+    image: timescale/timescaledb:2.17.2-pg16
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: cloneledger
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/10-app-role.sql:/docker-entrypoint-initdb.d/10-app-role.sql:ro
+    healthcheck:
+      # -h: the temporary server used during initialization does not listen on TCP.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "cloneledger"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  minio:
+    image: minio/minio:RELEASE.2024-12-18T13-15-44Z
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: cloneledger
+      MINIO_ROOT_PASSWORD: cloneledger
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: ["minio-data:/data"]
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0.20
+    ports: ["127.0.0.1:1883:1883"]
+    volumes: ["./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+
+  migrate:
+    build: &api-build
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      CLONELEDGER_ADMIN_DATABASE_URL: postgresql+psycopg://postgres:postgres@postgres:5432/cloneledger
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build: *api-build
+    environment:
+      CLONELEDGER_DATABASE_URL: postgresql+psycopg://cloneledger_app:cloneledger_app@postgres:5432/cloneledger
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health/ready')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:
+  minio-data:

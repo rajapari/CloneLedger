@@ -1,0 +1,26 @@
+[project]
+name = "cloneledger"
+version = "0.1.0"
+description = "CloneLedger API, domain layer and event log"
+requires-python = ">=3.12"
+dependencies = [
+  "alembic>=1.14",
+  "argon2-cffi>=23.1",
+  "fastapi>=0.115",
+  "psycopg[binary]>=3.2",
+  "pydantic>=2.10",
+  "pydantic-settings>=2.7",
+  "pyjwt>=2.10",
+  "sqlalchemy>=2.0.36",
+  "uvicorn[standard]>=0.34",
+]
+
+[project.scripts]
+cloneledger = "cloneledger.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["cloneledger"]
