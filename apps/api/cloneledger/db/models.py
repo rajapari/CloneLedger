@@ -9,7 +9,7 @@ Three groups:
 - projections, written only by the handlers in `cloneledger.events.projections`
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -170,6 +170,23 @@ class Genotype(SetupMixin, Base):
     )
 
     crop_id: Mapped[UUID]
+
+
+class MotherStock(SetupMixin, Base):
+    """An indexed source plant or stock line from which initiations come."""
+
+    __tablename__ = "mother_stock"
+    __table_args__ = (
+        _tenant_key("genotype_id", "genotype"),
+        UniqueConstraint("org_id", "code"),
+        UniqueConstraint("org_id", "genotype_id", "name"),
+    )
+
+    genotype_id: Mapped[UUID]
+    code: Mapped[str] = mapped_column(String(8))
+    source: Mapped[str | None]
+    acquired_on: Mapped[date | None]
+    note: Mapped[str | None]
 
 
 class Recipe(SetupMixin, Base):
@@ -381,6 +398,9 @@ class TransferSessionRow(KeyedTenantMixin, Base):
     hood_id: Mapped[UUID]
     started_at: Mapped[datetime]
     ended_at: Mapped[datetime | None]
+    scanned_lot_ids: Mapped[list[UUID]] = mapped_column(server_default="{}")
+    scanned_media_batch_ids: Mapped[list[UUID]] = mapped_column(server_default="{}")
+    started_event_id: Mapped[UUID | None]
     closed_event_id: Mapped[UUID | None]
 
 

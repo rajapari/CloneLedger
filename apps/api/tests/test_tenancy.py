@@ -9,6 +9,7 @@ from cloneledger.db.models import (
     Crop,
     Genotype,
     Location,
+    MotherStock,
     Organization,
     Protocol,
     ProtocolStage,
@@ -45,6 +46,7 @@ def add_setup(session: Session, org_id: UUID) -> None:
     add(Location, name="Room 1", zone_id=zone, type="room", code="00000001")
     crop = add(Crop, name="Banana")
     genotype = add(Genotype, name="Grand Naine", crop_id=crop)
+    add(MotherStock, name="GN-01", genotype_id=genotype, code="00000002")
     recipe = add(Recipe, name="MS multiplication")
     add(
         RecipeVersion,

@@ -1,7 +1,8 @@
 # Labels
 
-`POST /labels` renders labels for locations (including hoods and shelves), worker badges and media
-batches. Lot and dispatch labels follow with the transfer room and dispatch modules.
+`POST /labels` renders labels for locations (including hoods and shelves), worker badges, mother
+stock, media batches and lots. Use `copies` to print one lot label per vessel. Dispatch labels
+follow with the dispatch module.
 
 | Format | Size | For |
 |---|---|---|

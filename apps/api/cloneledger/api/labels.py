@@ -1,4 +1,4 @@
-"""Printing labels for locations, hoods, worker badges and media batches."""
+"""Printing labels for places, badges, mother stock, media batches and lots."""
 
 from enum import StrEnum
 from typing import Annotated, Self
@@ -14,7 +14,16 @@ from cloneledger.api.common import Body, find_row
 from cloneledger.api.deps import SettingsDep, TenantSessionDep, requires
 from cloneledger.api.setup import check_timezone
 from cloneledger.auth.policy import Permission
-from cloneledger.db.models import Location, MediaBatchRow, Recipe, RecipeVersion, Worker
+from cloneledger.db.models import (
+    Genotype,
+    Location,
+    LotRow,
+    MediaBatchRow,
+    MotherStock,
+    Recipe,
+    RecipeVersion,
+    Worker,
+)
 from cloneledger.labels.model import Label
 from cloneledger.labels.pdf import render_pdf
 from cloneledger.labels.zpl import render_zpl
@@ -28,6 +37,8 @@ class LabelKind(StrEnum):
     LOCATION = "location"
     WORKER = "worker"
     MEDIA_BATCH = "media_batch"
+    MOTHER_STOCK = "mother_stock"
+    LOT = "lot"
 
 
 class LabelFormat(StrEnum):
@@ -38,14 +49,14 @@ class LabelFormat(StrEnum):
 class LabelItem(Body):
     kind: LabelKind
     id: UUID
-    copies: Annotated[int, Field(ge=1, le=50)] = 1
+    copies: Annotated[int, Field(ge=1, le=200)] = 1
 
 
 class LabelRequest(Body):
     format: LabelFormat
     items: Annotated[list[LabelItem], Field(min_length=1, max_length=200)]
     timezone: Annotated[str, AfterValidator(check_timezone)] = "Asia/Kolkata"
-    """For the preparation date on media batch labels."""
+    """For the dates on lot and media batch labels."""
 
     @model_validator(mode="after")
     def _limit(self) -> Self:
@@ -82,6 +93,15 @@ def _label(session: Session, item: LabelItem, zone: ZoneInfo) -> Label:
             parents.append(parent.name)
             parent_id = parent.parent_id
         return Label(location.code, (location.name, " / ".join(reversed(parents))))
+    if item.kind is LabelKind.MOTHER_STOCK:
+        stock = find_row(session, MotherStock, item.id)
+        return Label(stock.code, (stock.name, find_row(session, Genotype, stock.genotype_id).name))
+    if item.kind is LabelKind.LOT:
+        lot = find_row(session, LotRow, item.id)
+        genotype = session.get(Genotype, (lot.org_id, lot.genotype_id))
+        made_on = lot.created_at.astimezone(zone).date().isoformat()
+        name = f"{genotype.name} G{lot.generation}" if genotype else f"G{lot.generation}"
+        return Label(lot.code, (name, made_on))
     batch = find_row(session, MediaBatchRow, item.id)
     recipe = session.execute(
         select(Recipe.name, RecipeVersion.version)

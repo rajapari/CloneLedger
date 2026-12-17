@@ -49,7 +49,7 @@ from cloneledger.events.schemas import (
     Text,
     Units,
 )
-from cloneledger.ids import LABEL_CODE_LENGTH, encode_label_code
+from cloneledger.ids import label_code_for
 
 router = APIRouter(prefix="/media", tags=["media kitchen"])
 
@@ -181,7 +181,7 @@ class MediaBatchView(View):
     warnings: list[MediaBatchWarning] = Field(default_factory=list)
 
 
-def _batch_views(session: Session, rows: Sequence[MediaBatchRow]) -> list[MediaBatchView]:
+def batch_views(session: Session, rows: Sequence[MediaBatchRow]) -> list[MediaBatchView]:
     cycles: dict[UUID, list[SterilizationCycle]] = defaultdict(list)
     loads = session.execute(
         select(
@@ -229,12 +229,12 @@ def list_media_batches(
     query = select(MediaBatchRow).order_by(MediaBatchRow.prepared_at.desc(), MediaBatchRow.id)
     if prepared_before is not None:
         query = query.where(MediaBatchRow.prepared_at < prepared_before)
-    return _batch_views(session, session.execute(query.limit(limit)).scalars().all())
+    return batch_views(session, session.execute(query.limit(limit)).scalars().all())
 
 
 @router.get("/batches/{batch_id}", dependencies=CAN_VIEW)
 def get_media_batch(batch_id: UUID, session: TenantSessionDep) -> MediaBatchView:
-    return _batch_views(session, [find_row(session, MediaBatchRow, batch_id)])[0]
+    return batch_views(session, [find_row(session, MediaBatchRow, batch_id)])[0]
 
 
 @router.post("/batches", status_code=201)
@@ -242,7 +242,7 @@ def record_media_batch(
     body: MediaBatchRecord, session: TenantSessionDep, principal: Recorder
 ) -> MediaBatchView:
     """Record a prepared batch. Problems come back as warnings and never block it."""
-    code = body.code or encode_label_code(body.id.int & (32**LABEL_CODE_LENGTH - 1))
+    code = body.code or label_code_for(body.id)
     record_fact(
         session,
         principal,

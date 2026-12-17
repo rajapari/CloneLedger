@@ -35,8 +35,8 @@ class Api:
     headers: dict[str, str]
     user: Principal
 
-    def get(self, path: str, status: int = 200, **params: Any) -> Any:
-        return self._json(self.client.get(path, params=params, headers=self.headers), status)
+    def get(self, path: str, expect: int = 200, **params: Any) -> Any:
+        return self._json(self.client.get(path, params=params, headers=self.headers), expect)
 
     def post(self, path: str, body: dict[str, Any], status: int = 201) -> Any:
         return self._json(self.client.post(path, json=body, headers=self.headers), status)

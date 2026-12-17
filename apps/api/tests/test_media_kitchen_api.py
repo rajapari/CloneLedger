@@ -235,8 +235,8 @@ def test_labels(api: Api, api_as: SignIn, version: dict[str, Any], worker_id: st
     assert pdf.startswith(b"%PDF")
     missing = {"format": "pdf", "items": [{"kind": "worker", "id": str(uuid7())}]}
     api.post("/labels", missing, 404)
-    too_many = {"kind": "worker", "id": worker_id, "copies": 50}
-    api.post("/labels", {"format": "pdf", "items": [too_many] * 21}, 422)
+    too_many = {"kind": "worker", "id": worker_id, "copies": 200}
+    api.post("/labels", {"format": "pdf", "items": [too_many] * 6}, 422)
 
 
 def test_label_text_cannot_carry_printer_commands() -> None:

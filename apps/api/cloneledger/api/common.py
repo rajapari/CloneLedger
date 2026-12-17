@@ -81,6 +81,12 @@ def edit_row[R: Base](session: Session, model: type[R], row_id: UUID, body: Setu
     return row
 
 
+def unprocessable(code: str, *, lot_id: UUID | None = None) -> HTTPException:
+    """The entry cannot be recorded as it is. `lot_id` points at the line to fix."""
+    detail = code if lot_id is None else {"code": code, "lot_id": str(lot_id)}
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
+
+
 def add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(IntegrityError)
     def integrity_error(_: Request, error: IntegrityError) -> JSONResponse:

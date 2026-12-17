@@ -9,8 +9,9 @@ decisions made since are in [docs/adr](docs/adr).
 - the append-only event log with a hash chain, corrections, and projections that can be rebuilt
 - domain rules for lots, sessions, lineage, media and observations
 - organizations, users, workers and row-level security, with email login
-- an API for setup (sites, locations, crops, protocols, workers, logins) and for the media kitchen
-  (recipes, media batches, autoclave cycles), with QR labels as PDF or ZPL
+- an API for setup (sites, locations, crops, protocols, workers, logins), mother stock, the media
+  kitchen (recipes, media batches, autoclave cycles) and the transfer room (lots, sessions,
+  lineage, supervisor review), with QR labels as PDF or ZPL
 - a lab simulator that generates a month of sessions and inspections with known causes
 
 ## Getting started

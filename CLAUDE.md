@@ -41,4 +41,5 @@ Record any design decision the architecture does not cover as an ADR in `docs/ad
 
 ## Current phase
 Phase 1, Core loop. Build in the order of section 6.1 of `docs/ARCHITECTURE.md`.
-Done: setup and media kitchen API. Next: germplasm registry and transfer room.
+Done: setup, media kitchen, mother stock and transfer room API.
+Next: growth room (shelf placement, inspection rounds, quarantine).

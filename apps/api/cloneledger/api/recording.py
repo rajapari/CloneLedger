@@ -18,15 +18,13 @@ from cloneledger.events.store import NewEvent, append_event
 Recorder = Annotated[Principal, Depends(requires(Permission.RECORD_PRODUCTION))]
 
 
-class RecordBody(Body):
+class FactBody(Body):
     """What every recorded fact carries.
 
-    The client creates `event_id` and the ID of the recorded item, both UUIDv7. Sending the
-    same request again is then safe.
+    The client creates all IDs, as UUIDv7. Sending the same request again is then safe.
     """
 
     event_id: UUID
-    id: UUID
     occurred_at: AwareDatetime
     source: Literal[EventSource.WEB, EventSource.PAPER_BACKFILL] = EventSource.WEB
     supersedes_event_id: UUID | None = Field(
@@ -34,10 +32,16 @@ class RecordBody(Body):
     )
 
 
+class RecordBody(FactBody):
+    """A fact that creates something, such as a batch or a lot."""
+
+    id: UUID
+
+
 def record_fact(
     session: Session,
     principal: Principal,
-    body: RecordBody,
+    body: FactBody,
     payload: Payload,
     *,
     worker_id: UUID | None = None,

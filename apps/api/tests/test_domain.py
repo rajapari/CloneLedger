@@ -32,7 +32,6 @@ from cloneledger.domain.sessions import (
     SessionOutput,
     check_session,
     close_session,
-    lots_over_generation_cap,
     multiplication_rates,
 )
 from cloneledger.domain.setup import can_contain, check_stages, preserves_generation_by_default
@@ -150,7 +149,6 @@ def test_pooled_parents_are_matched_by_genotype() -> None:
     assert (second.parent_lot_ids, second.generation) == ((uid(3),), 2)
     assert rooted.generation == 1
     assert check_session(inputs, [first, second, rooted]) == []
-    assert lots_over_generation_cap([first, second], 5) == [uid(11)]
 
 
 @pytest.mark.parametrize(

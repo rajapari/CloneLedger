@@ -12,7 +12,7 @@ from fractions import Fraction
 from uuid import UUID
 
 from cloneledger.domain.enums import ReconciliationKind, Stage
-from cloneledger.domain.lots import child_generation, needs_generation_override
+from cloneledger.domain.lots import child_generation
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,7 +62,12 @@ class SessionIssue:
 
 
 class SessionError(ValueError):
-    """The entered session cannot be turned into lineage."""
+    """The entered session cannot be turned into lineage. `code` says why."""
+
+    def __init__(self, code: str, lot_id: UUID) -> None:
+        super().__init__(f"{code}: output lot {lot_id}")
+        self.code = code
+        self.lot_id = lot_id
 
 
 def close_session(
@@ -76,13 +81,13 @@ def close_session(
             item.lot_id for item in inputs if item.genotype_id == draft.genotype_id
         )
         if not parent_ids:
-            raise SessionError(f"output {draft.code} has no input lot of the same genotype")
+            raise SessionError("no_matching_input", draft.lot_id)
         unknown = [parent for parent in parent_ids if parent not in by_id]
         if unknown:
-            raise SessionError(f"output {draft.code} names a parent that is not an input")
+            raise SessionError("parent_not_an_input", draft.lot_id)
         parents = [by_id[parent] for parent in parent_ids]
         if any(parent.genotype_id != draft.genotype_id for parent in parents):
-            raise SessionError(f"output {draft.code} differs in genotype from its parent")
+            raise SessionError("genotype_mismatch", draft.lot_id)
         outputs.append(
             SessionOutput(
                 lot_id=draft.lot_id,
@@ -135,17 +140,6 @@ def check_session(
         if output.generation != expected:
             report(output.lot_id, f"generation is {output.generation}, expected {expected}")
     return issues
-
-
-def lots_over_generation_cap(
-    outputs: Sequence[SessionOutput], max_generation: int | None
-) -> list[UUID]:
-    """Output lots that need a supervisor override before they follow the protocol."""
-    return [
-        output.lot_id
-        for output in outputs
-        if needs_generation_override(output.generation, max_generation)
-    ]
 
 
 def multiplication_rates(

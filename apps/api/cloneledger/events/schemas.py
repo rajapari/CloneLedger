@@ -151,7 +151,10 @@ class SessionOutputLine(Part):
     stage: Stage
     generation: Generation
     generation_preserving: bool = False
+    max_generation: Generation | None = None
+    """The cap of the protocol when this was recorded. Protocols can change later."""
     generation_override_reason: Text | None = None
+    """Why a supervisor allowed a generation above the cap."""
     media_batch_id: UUID
     units: Units
     vessel_count: Units

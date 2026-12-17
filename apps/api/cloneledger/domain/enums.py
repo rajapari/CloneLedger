@@ -65,6 +65,16 @@ class MediaBatchWarning(StrEnum):
     UNKNOWN_RECIPE_VERSION = "unknown_recipe_version"
 
 
+class SessionWarning(StrEnum):
+    """Things to check at the hood edge before a session. A warning never blocks it (R9)."""
+
+    UNKNOWN_LOT = "unknown_lot"
+    LOT_QUARANTINED = "lot_quarantined"
+    LOT_EMPTY = "lot_empty"
+    UNKNOWN_MEDIA_BATCH = "unknown_media_batch"
+    MEDIA_BATCH_PROBLEM = "media_batch_problem"
+
+
 class LotStatus(StrEnum):
     ACTIVE = "active"
     QUARANTINED = "quarantined"
@@ -135,6 +145,7 @@ class ReconciliationKind(StrEnum):
     LINEAGE_MISMATCH = "lineage_mismatch"
     LINEAGE_CYCLE = "lineage_cycle"
     INVALID_SESSION = "invalid_session"
+    GENERATION_CAP_EXCEEDED = "generation_cap_exceeded"
 
 
 class ReconciliationStatus(StrEnum):

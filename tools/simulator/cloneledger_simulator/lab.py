@@ -426,6 +426,7 @@ class _Simulation:
                         stage=item.stage,
                         generation=item.generation,
                         generation_preserving=item.generation_preserving,
+                        max_generation=config.generation_cap,
                         media_batch_id=item.media_batch_id,
                         units=item.units,
                         vessel_count=item.vessel_count,
