@@ -1,12 +1,12 @@
 """Login, tokens, the permission matrix and the HTTP routes."""
 
-from collections.abc import Iterator
 from uuid import UUID
 
 import jwt
 import pytest
+from api_helpers import PASSWORD, add_user, headers
 from cloneledger.auth.policy import ROLE_PERMISSIONS, Permission, is_allowed
-from cloneledger.auth.service import Principal, create_user, issue_token
+from cloneledger.auth.service import create_user
 from cloneledger.config import Settings
 from cloneledger.db.models import UserAccount
 from cloneledger.db.session import tenant_session
@@ -16,7 +16,6 @@ from factories import lot, record
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, update
 
-PASSWORD = "correct horse battery"
 P = Permission
 
 # Written out on purpose: a change to the policy must be made in two places.
@@ -24,6 +23,7 @@ MATRIX = {
     P.MANAGE_ORGANIZATION: {Role.OWNER},
     P.MANAGE_USERS: {Role.OWNER, Role.LAB_MANAGER},
     P.MANAGE_SETUP: {Role.OWNER, Role.LAB_MANAGER},
+    P.MANAGE_RECIPES: {Role.OWNER, Role.LAB_MANAGER, Role.SUPERVISOR},
     P.RECORD_PRODUCTION: {
         Role.OWNER,
         Role.LAB_MANAGER,
@@ -41,28 +41,6 @@ MATRIX = {
     P.MANAGE_ORDERS: {Role.OWNER, Role.LAB_MANAGER, Role.SALES_DISPATCH},
     P.EXPORT_DATA: {Role.OWNER, Role.LAB_MANAGER},
 }
-
-
-@pytest.fixture(scope="module")
-def settings(app_url: str) -> Settings:
-    return Settings(_env_file=None, environment="test", database_url=app_url)
-
-
-@pytest.fixture(scope="module")
-def client(settings: Settings) -> Iterator[TestClient]:
-    with TestClient(create_app(settings)) as client:
-        yield client
-
-
-def add_user(engine: Engine, org_id: UUID, role: Role) -> Principal:
-    email = f"{role}.{org_id}@example.test"
-    with tenant_session(engine, org_id) as session:
-        user_id = create_user(session, org_id, email=email, password=PASSWORD, role=role)
-    return Principal(user_id, org_id, email, role)
-
-
-def headers(principal: Principal, settings: Settings) -> dict[str, str]:
-    return {"Authorization": f"Bearer {issue_token(principal, settings)}"}
 
 
 def test_permission_matrix() -> None:

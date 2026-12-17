@@ -15,6 +15,7 @@ from cloneledger.db.models import (
     LotRow,
     MediaBatchRow,
     ReconciliationTaskRow,
+    SterilizationLoadRow,
     TransferSessionRow,
 )
 from cloneledger.db.session import tenant_session
@@ -126,10 +127,14 @@ def test_lineage_queries_match_the_in_memory_graph(engine: Engine, loaded_org: U
             assert descendants(session, loaded_org, [lot.id]) == graph.descendants([lot.id])
 
         batches = session.execute(select(MediaBatchRow.__table__)).all()
+        loads = session.execute(
+            select(SterilizationLoadRow.media_batch_id, SterilizationLoadRow.cycle_id)
+        ).all()
+        cycle_of = {load.media_batch_id: load.cycle_id for load in loads}
         for batch in batches:
             expected = graph.quarantine_set(lambda node, b=batch: node.media_batch_id == b.id)  # type: ignore[misc]
             by_batch = LotSelector(media_batch_id=batch.id)
-            by_cycle = LotSelector(sterilization_cycle_id=batch.sterilization_cycle_id)
+            by_cycle = LotSelector(sterilization_cycle_id=cycle_of[batch.id])
             assert quarantine_set(session, loaded_org, by_batch) == expected
             assert quarantine_set(session, loaded_org, by_cycle) == expected
 

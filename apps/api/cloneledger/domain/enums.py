@@ -15,6 +15,56 @@ class Stage(StrEnum):
     DISPATCHED = "dispatched"
 
 
+class ZoneType(StrEnum):
+    MEDIA_KITCHEN = "media_kitchen"
+    STERILIZATION = "sterilization"
+    TRANSFER_ROOM = "transfer_room"
+    GROWTH_ROOM = "growth_room"
+    HARDENING = "hardening"
+    GREENHOUSE = "greenhouse"
+    NET_HOUSE = "net_house"
+    DISPATCH = "dispatch"
+
+
+class LocationType(StrEnum):
+    ROOM = "room"
+    RACK = "rack"
+    SHELF = "shelf"
+    POSITION = "position"
+    HOOD = "hood"
+    AUTOCLAVE = "autoclave"
+
+
+class ComponentKind(StrEnum):
+    """Growth regulators are split up because cytokinin dose drives somaclonal risk."""
+
+    BASAL_MEDIUM = "basal_medium"
+    NUTRIENT = "nutrient"
+    VITAMIN = "vitamin"
+    AUXIN = "auxin"
+    CYTOKININ = "cytokinin"
+    OTHER_GROWTH_REGULATOR = "other_growth_regulator"
+    OTHER = "other"
+
+
+class ConcentrationUnit(StrEnum):
+    MG_PER_L = "mg/L"
+    G_PER_L = "g/L"
+    ML_PER_L = "mL/L"
+    UMOL_PER_L = "umol/L"
+    MMOL_PER_L = "mmol/L"
+
+
+class MediaBatchWarning(StrEnum):
+    """Reasons to look at a batch before using it. A warning never blocks its use (R9)."""
+
+    NOT_STERILIZED = "not_sterilized"
+    INDICATOR_FAILED = "indicator_failed"
+    STERILIZED_BEFORE_PREPARED = "sterilized_before_prepared"
+    PH_OFF_TARGET = "ph_off_target"
+    UNKNOWN_RECIPE_VERSION = "unknown_recipe_version"
+
+
 class LotStatus(StrEnum):
     ACTIVE = "active"
     QUARANTINED = "quarantined"

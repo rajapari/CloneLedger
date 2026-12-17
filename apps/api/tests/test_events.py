@@ -50,6 +50,7 @@ SAMPLES: list[ev.Payload] = [
         duration_min=20,
         indicator_result=IndicatorResult.PASS,
         document_ids=(uuid7(),),
+        media_batch_ids=(MEDIA,),
     ),
     ev.MediaBatchPrepared(
         media_batch_id=MEDIA,
@@ -59,7 +60,6 @@ SAMPLES: list[ev.Payload] = [
         volume_l=Decimal("20.0"),
         measured_ph=Decimal("5.70"),
         vessel_count=400,
-        sterilization_cycle_id=CYCLE_ID,
     ),
     LOT,
     ev.TransferSessionStarted(

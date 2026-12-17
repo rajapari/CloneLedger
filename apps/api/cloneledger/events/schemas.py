@@ -24,11 +24,14 @@ from cloneledger.domain.enums import (
 from cloneledger.domain.observations import check_findings
 from cloneledger.ids import normalize_label_code
 
+# PostgreSQL text cannot hold a NUL character.
+NO_NUL = r"^[^\x00]*$"
+
 LabelCode = Annotated[str, AfterValidator(normalize_label_code)]
 # The upper bound keeps running totals inside the bigint columns of the projections.
 Units = Annotated[int, Field(gt=0, le=10_000_000)]
 Generation = Annotated[int, Field(ge=0, le=1_000)]
-Text = Annotated[str, Field(min_length=1, max_length=2_000)]
+Text = Annotated[str, Field(min_length=1, max_length=2_000, pattern=NO_NUL)]
 Measure = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=4, allow_inf_nan=False)]
 
 PAYLOADS: dict[str, type["Payload"]] = {}
@@ -73,6 +76,7 @@ class SterilizationCycleRecorded(Payload):
     temperature_c: Measure
     duration_min: Annotated[int, Field(gt=0, le=1_440)]
     indicator_result: IndicatorResult = IndicatorResult.NOT_RECORDED
+    media_batch_ids: tuple[UUID, ...] = ()
     document_ids: tuple[UUID, ...] = ()
 
 
@@ -87,7 +91,6 @@ class MediaBatchPrepared(Payload):
     measured_ph: Measure | None = None
     measured_ec: Measure | None = None
     vessel_count: Units
-    sterilization_cycle_id: UUID | None = None
 
 
 # Lots and transfer sessions
